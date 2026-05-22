@@ -69,6 +69,10 @@ const startRedeemListener = () => {
       const fromBlock = lastProcessedBlock + 1;
       const toBlock = latestBlock;
       const maxLogRange = 10;
+      const baseFilter = {
+        address: process.env.CONTRACT_ADDRESS,
+        topics: redeemFilter.topics,
+      };
 
       if (fromBlock > toBlock) {
         return;
@@ -77,7 +81,14 @@ const startRedeemListener = () => {
       let currentFrom = fromBlock;
       while (currentFrom <= toBlock) {
         const currentTo = Math.min(currentFrom + maxLogRange - 1, toBlock);
-        const logs = await contract.queryFilter(redeemFilter, currentFrom, currentTo);
+        const filter = {
+          ...baseFilter,
+          fromBlock: currentFrom,
+          toBlock: currentTo,
+        };
+
+        console.debug(`[REDEEM LISTENER] Fetching logs ${currentFrom}..${currentTo}`);
+        const logs = await provider.getLogs(filter);
 
         for (const log of logs) {
           await handleRedeemLog(log);
