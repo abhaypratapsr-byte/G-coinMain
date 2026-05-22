@@ -68,17 +68,24 @@ const startRedeemListener = () => {
 
       const fromBlock = lastProcessedBlock + 1;
       const toBlock = latestBlock;
+      const maxLogRange = 10;
 
       if (fromBlock > toBlock) {
         return;
       }
 
-      const logs = await contract.queryFilter(redeemFilter, fromBlock, toBlock);
-      for (const log of logs) {
-        await handleRedeemLog(log);
-      }
+      let currentFrom = fromBlock;
+      while (currentFrom <= toBlock) {
+        const currentTo = Math.min(currentFrom + maxLogRange - 1, toBlock);
+        const logs = await contract.queryFilter(redeemFilter, currentFrom, currentTo);
 
-      lastProcessedBlock = toBlock;
+        for (const log of logs) {
+          await handleRedeemLog(log);
+        }
+
+        lastProcessedBlock = currentTo;
+        currentFrom = currentTo + 1;
+      }
     } catch (err) {
       console.error('[REDEEM LISTENER] Poll error:', err);
     }
