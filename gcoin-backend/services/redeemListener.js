@@ -1,6 +1,7 @@
 const { ethers } = require('ethers');
 const fs = require('fs');
 const path = require('path');
+const redis = require('../config/redis');
 const RedeemLedger = require('../middleware/RedeemLedger');
 
 const loadAbi = () => {
@@ -58,43 +59,65 @@ const startRedeemListener = () => {
     }
   };
 
+  const LAST_REDEEM_BLOCK_KEY = 'redeem-listener:last-processed-block';
+  const MAX_BLOCK_RANGE = 10;
+  let lastProcessedBlockLoaded = false;
+
+  const loadLastProcessedBlock = async () => {
+    if (lastProcessedBlockLoaded) return;
+    lastProcessedBlockLoaded = true;
+
+    if (redis) {
+      const stored = await redis.get(LAST_REDEEM_BLOCK_KEY);
+      if (stored) {
+        lastProcessedBlock = Number(stored);
+      }
+    }
+  };
+
+  const saveLastProcessedBlock = async (blockNumber) => {
+    lastProcessedBlock = blockNumber;
+    if (redis) {
+      await redis.set(LAST_REDEEM_BLOCK_KEY, String(blockNumber));
+    }
+  };
+
   const pollRedeemEvents = async () => {
     try {
-      const latestBlock = await provider.getBlockNumber();
+      await loadLastProcessedBlock();
 
+      const latestBlock = await provider.getBlockNumber();
       if (!lastProcessedBlock) {
         lastProcessedBlock = Math.max(latestBlock - 1, 0);
       }
 
       const fromBlock = lastProcessedBlock + 1;
-      const toBlock = latestBlock;
-      const maxLogRange = 10;
+      if (fromBlock > latestBlock) {
+        return;
+      }
+
       const baseFilter = {
         address: process.env.CONTRACT_ADDRESS,
         topics: redeemFilter.topics,
       };
 
-      if (fromBlock > toBlock) {
-        return;
-      }
-
       let currentFrom = fromBlock;
-      while (currentFrom <= toBlock) {
-        const currentTo = Math.min(currentFrom + maxLogRange - 1, toBlock);
+      while (currentFrom <= latestBlock) {
+        const currentTo = Math.min(currentFrom + MAX_BLOCK_RANGE - 1, latestBlock);
         const filter = {
           ...baseFilter,
           fromBlock: currentFrom,
           toBlock: currentTo,
         };
 
-        console.debug(`[REDEEM LISTENER] Fetching logs ${currentFrom}..${currentTo}`);
+        console.log(`[REDEEM LISTENER] Checking blocks ${currentFrom} -> ${currentTo}`);
         const logs = await provider.getLogs(filter);
 
         for (const log of logs) {
           await handleRedeemLog(log);
         }
 
-        lastProcessedBlock = currentTo;
+        await saveLastProcessedBlock(currentTo);
         currentFrom = currentTo + 1;
       }
     } catch (err) {
