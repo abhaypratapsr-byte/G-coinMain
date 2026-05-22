@@ -53,12 +53,23 @@ router.get('/transactions/:wallet', async (req, res) => {
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
     // Get all transaction types
+    // Using .lean() to skip Mongoose document hydration for better performance
+    // Selecting only required fields to minimize data transfer
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('wallet gcoinAmount amount status txHash createdAt')
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('wallet amount status burnTxHash createdAt')
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .sort({ createdAt: -1 })
+        .select('from to amount status txHash createdAt')
+        .lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
