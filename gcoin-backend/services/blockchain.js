@@ -11,48 +11,71 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.initializationPromise = null;
+    this.cachedDecimals = null;
   }
 
+  /**
+   * Initializes the blockchain service.
+   * Uses a promise-based singleton pattern to prevent multiple simultaneous initializations.
+   */
   async initialize() {
+    if (this.initialized) return;
+    if (this.initializationPromise) return this.initializationPromise;
+
+    this.initializationPromise = (async () => {
+      try {
+        // Initialize provider
+        this.provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+        console.log('✅ Web3 Provider initialized');
+
+        // Initialize wallet
+        this.wallet = new ethers.Wallet(process.env.PRIVATE_KEY, this.provider);
+        console.log(`🔑 Wallet address: ${this.wallet.address}`);
+
+        // Load ABI
+        const abiPath = path.join(__dirname, '..', 'abi.json');
+        const abi = JSON.parse(fs.readFileSync(abiPath, 'utf8'));
+
+        // Initialize contract
+        this.contract = new ethers.Contract(
+          process.env.CONTRACT_ADDRESS,
+          abi,
+          this.wallet
+        );
+        console.log(`📜 Contract address: ${process.env.CONTRACT_ADDRESS}`);
+
+        // Test connection
+        const network = await this.provider.getNetwork();
+        console.log(`⛓️ Network: ${network.name} (chainId: ${network.chainId})`);
+
+        this.initialized = true;
+      } catch (error) {
+        console.error('❌ Blockchain initialization error:', error.message);
+        this.initializationPromise = null; // Reset so next call can try again
+        throw error;
+      }
+    })();
+
+    return this.initializationPromise;
+  }
+
+  /**
+   * Fetches and caches the contract decimals.
+   * Reduces RPC calls by storing the result of the first call.
+   */
+  async getDecimals() {
+    await this.initialize();
+    if (this.cachedDecimals !== null) return this.cachedDecimals;
+
     try {
-      if (this.initialized) return;
-
-
-      // Initialize provider
-      this.provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      console.log('✅ Web3 Provider initialized');
-
-      // Initialize wallet
-      this.wallet = new ethers.Wallet(process.env.PRIVATE_KEY, this.provider);
-      console.log(`🔑 Wallet address: ${this.wallet.address}`);
-
-      // Load ABI
-      const abiPath = path.join(__dirname, '..', 'abi.json');
-      const abi = JSON.parse(fs.readFileSync(abiPath, 'utf8'));
-
-      // Initialize contract
-      this.contract = new ethers.Contract(
-        process.env.CONTRACT_ADDRESS,
-        abi,
-        this.wallet
-      );
-      console.log(`📜 Contract address: ${process.env.CONTRACT_ADDRESS}`);
-
-      // Test connection
-      const network = await this.provider.getNetwork();
-      console.log(`⛓️ Network: ${network.name} (chainId: ${network.chainId})`);
-
-      this.initialized = true;
+      this.cachedDecimals = await this.contract.decimals();
+      return this.cachedDecimals;
     } catch (error) {
-      console.error('❌ Blockchain initialization error:', error.message);
+      console.error('Error fetching decimals:', error);
       throw error;
     }
   }
-
-async getDecimals() {
-  await this.initialize();
-  return await this.contract.decimals();
-}
 
   async getBalance(address) {
   await this.initialize();
