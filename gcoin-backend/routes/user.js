@@ -53,12 +53,14 @@ router.get('/transactions/:wallet', async (req, res) => {
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
     // Get all transaction types
+    // Optimization: Use .lean() to prevent Mongoose from hydrating full documents.
+    // This reduces CPU and memory overhead significantly for list operations.
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).lean(),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
@@ -94,7 +96,13 @@ router.get('/transactions/:wallet', async (req, res) => {
     ];
 
     // Sort by date
-    allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Optimization: avoid redundant Date object creation by comparing timestamps directly if they are Date objects
+    // or using .getTime() if they might be strings.
+    allTransactions.sort((a, b) => {
+      const dateA = a.createdAt instanceof Date ? a.createdAt : new Date(a.createdAt);
+      const dateB = b.createdAt instanceof Date ? b.createdAt : new Date(b.createdAt);
+      return dateB - dateA;
+    });
 
     console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
 
