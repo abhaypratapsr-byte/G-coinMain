@@ -31,4 +31,8 @@ const transferSchema = new mongoose.Schema({
   }
 });
 
+// BOLT OPTIMIZATION: Indexes on from/to for faster transaction history lookup
+transferSchema.index({ from: 1 });
+transferSchema.index({ to: 1 });
+
 module.exports = mongoose.model('Transfer', transferSchema);
