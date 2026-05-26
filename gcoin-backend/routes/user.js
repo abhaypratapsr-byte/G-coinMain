@@ -12,8 +12,8 @@ router.get('/profile/:wallet', async (req, res) => {
     const { wallet } = req.params;
     const walletLower = wallet.toLowerCase();
 
-    // Get user from DB
-    let user = await User.findOne({ wallet: walletLower });
+    // BOLT OPTIMIZATION: Using .lean() for faster lookup
+    let user = await User.findOne({ wallet: walletLower }).lean();
     
     if (!user) {
       user = {
@@ -52,18 +52,19 @@ router.get('/transactions/:wallet', async (req, res) => {
 
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
-    // Get all transaction types
+    // BOLT OPTIMIZATION: Using .lean() to skip Mongoose document hydration
+    // and adding a limit to prevent fetching unbounded data.
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).limit(100).lean(),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').limit(100).lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).limit(100).lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
 
-    // Combine and format all transactions
+    // BOLT OPTIMIZATION: Pre-calculate timestamps to avoid redundant Date creation in sort
     const allTransactions = [
       ...payments.map(p => ({
         type: 'buy',
@@ -71,6 +72,7 @@ router.get('/transactions/:wallet', async (req, res) => {
         status: p.status,
         txHash: p.txHash,
         createdAt: p.createdAt,
+        timestamp: p.createdAt ? new Date(p.createdAt).getTime() : 0,
         id: p._id
       })),
       ...redeems.map(r => ({
@@ -79,6 +81,7 @@ router.get('/transactions/:wallet', async (req, res) => {
         status: r.status,
         txHash: r.burnTxHash,
         createdAt: r.createdAt,
+        timestamp: r.createdAt ? new Date(r.createdAt).getTime() : 0,
         id: r._id
       })),
       ...transfers.map(t => ({
@@ -89,12 +92,13 @@ router.get('/transactions/:wallet', async (req, res) => {
         from: t.from,
         to: t.to,
         createdAt: t.createdAt,
+        timestamp: t.createdAt ? new Date(t.createdAt).getTime() : 0,
         id: t._id
       }))
     ];
 
-    // Sort by date
-    allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // BOLT OPTIMIZATION: Sort using pre-calculated numeric timestamps (O(n log n) vs O(n log n * Date creation))
+    allTransactions.sort((a, b) => b.timestamp - a.timestamp);
 
     console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
 

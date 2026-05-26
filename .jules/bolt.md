@@ -1,0 +1,3 @@
+## 2025-05-14 - Optimized Transaction History Retrieval
+**Learning:** Combining multiple collections into a single sorted list can lead to performance degradation if not handled correctly. Using `.lean()` on Mongoose queries is essential for read-only endpoints to skip document hydration. Additionally, performing date parsing inside the `.sort()` comparator is an $O(N \log N)$ operation that repeatedly creates expensive `Date` objects; pre-calculating numeric timestamps reduces this to $O(N \log N)$ simple numeric comparisons.
+**Action:** Always use `.lean()` for high-traffic read endpoints. Pre-calculate sorting keys during the map/transformation phase before calling `.sort()` on combined arrays.

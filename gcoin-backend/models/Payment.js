@@ -15,4 +15,7 @@ const paymentSchema = new mongoose.Schema({
   completedAt: Date
 }, { timestamps: true });
 
+// BOLT OPTIMIZATION: Index on wallet for faster transaction history lookup
+paymentSchema.index({ wallet: 1 });
+
 module.exports = mongoose.model("Payment", paymentSchema);
