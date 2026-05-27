@@ -11,14 +11,19 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.initializationPromise = null;
+    this._decimals = null;
   }
 
   async initialize() {
-    try {
-      if (this.initialized) return;
+    if (this.initialized) return;
 
+    if (this.initializationPromise) {
+      return this.initializationPromise;
+    }
 
-      // Initialize provider
+    this.initializationPromise = (async () => {
+      try {
       this.provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
       console.log('✅ Web3 Provider initialized');
 
@@ -42,17 +47,26 @@ class BlockchainService {
       const network = await this.provider.getNetwork();
       console.log(`⛓️ Network: ${network.name} (chainId: ${network.chainId})`);
 
-      this.initialized = true;
-    } catch (error) {
-      console.error('❌ Blockchain initialization error:', error.message);
-      throw error;
-    }
+        this.initialized = true;
+      } catch (error) {
+        console.error('❌ Blockchain initialization error:', error.message);
+        this.initializationPromise = null;
+        throw error;
+      }
+    })();
+
+    return this.initializationPromise;
   }
 
-async getDecimals() {
-  await this.initialize();
-  return await this.contract.decimals();
-}
+  async getDecimals() {
+    await this.initialize();
+    if (this._decimals !== null) return this._decimals;
+
+    // Cache decimals after first fetch to avoid redundant RPC calls
+    const decimals = await this.contract.decimals();
+    this._decimals = Number(decimals);
+    return this._decimals;
+  }
 
   async getBalance(address) {
   await this.initialize();
