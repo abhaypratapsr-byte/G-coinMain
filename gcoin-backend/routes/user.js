@@ -53,12 +53,13 @@ router.get('/transactions/:wallet', async (req, res) => {
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
     // Get all transaction types
+    // BOLT: Using .lean() for better performance and .limit(100) to prevent large payload issues
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).limit(100).lean(),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').limit(100).lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).limit(100).lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
@@ -70,7 +71,7 @@ router.get('/transactions/:wallet', async (req, res) => {
         amount: p.gcoinAmount || p.amount,
         status: p.status,
         txHash: p.txHash,
-        createdAt: p.createdAt,
+        createdAt: p.createdAt ? new Date(p.createdAt).getTime() : 0,
         id: p._id
       })),
       ...redeems.map(r => ({
@@ -78,7 +79,7 @@ router.get('/transactions/:wallet', async (req, res) => {
         amount: r.amount,
         status: r.status,
         txHash: r.burnTxHash,
-        createdAt: r.createdAt,
+        createdAt: r.createdAt ? new Date(r.createdAt).getTime() : 0,
         id: r._id
       })),
       ...transfers.map(t => ({
@@ -88,13 +89,13 @@ router.get('/transactions/:wallet', async (req, res) => {
         txHash: t.txHash,
         from: t.from,
         to: t.to,
-        createdAt: t.createdAt,
+        createdAt: t.createdAt ? new Date(t.createdAt).getTime() : 0,
         id: t._id
       }))
     ];
 
-    // Sort by date
-    allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Sort by date - using pre-calculated numeric timestamps for better performance
+    allTransactions.sort((a, b) => b.createdAt - a.createdAt);
 
     console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
 
