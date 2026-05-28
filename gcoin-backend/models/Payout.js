@@ -9,7 +9,9 @@ const payoutSchema = new mongoose.Schema({
   wallet: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    // ⚡ Bolt: Added index for faster lookups in transaction history
+    index: true
   },
   amount: {
     type: Number,

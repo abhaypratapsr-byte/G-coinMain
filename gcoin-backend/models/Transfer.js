@@ -4,12 +4,16 @@ const transferSchema = new mongoose.Schema({
   from: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    // ⚡ Bolt: Added index for faster lookups in transaction history
+    index: true
   },
   to: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    // ⚡ Bolt: Added index for faster lookups in transaction history
+    index: true
   },
   amount: {
     type: Number,
