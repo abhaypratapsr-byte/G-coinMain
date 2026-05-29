@@ -1,0 +1,3 @@
+## 2025-05-14 - Mongoose Lean Queries
+**Learning:** Using `.lean()` on Mongoose read queries significantly reduces overhead by bypassing document hydration (creation of full Mongoose Documents with change tracking and internal state). In this codebase, many routes (especially transaction history and admin lists) fetch datasets only for serialization to JSON, making them perfect candidates for `.lean()`.
+**Action:** Always use `.lean()` for read-only Mongoose queries unless document methods or specific virtuals are strictly required. This is especially important for list endpoints and high-traffic profile routes.

@@ -12,8 +12,8 @@ router.get('/profile/:wallet', async (req, res) => {
     const { wallet } = req.params;
     const walletLower = wallet.toLowerCase();
 
-    // Get user from DB
-    let user = await User.findOne({ wallet: walletLower });
+    // Get user from DB - use lean() for performance
+    let user = await User.findOne({ wallet: walletLower }).lean();
     
     if (!user) {
       user = {
@@ -30,7 +30,7 @@ router.get('/profile/:wallet', async (req, res) => {
     res.json({
       success: true,
       profile: {
-        ...user.toObject ? user.toObject() : user,
+        ...user,
         currentBalance: parseFloat(balance)
       }
     });
@@ -52,13 +52,13 @@ router.get('/transactions/:wallet', async (req, res) => {
 
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
-    // Get all transaction types
+    // Get all transaction types - use lean() for performance
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).lean(),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
@@ -116,7 +116,7 @@ router.get('/transactions/:wallet', async (req, res) => {
 // DEBUG: Get all payments in DB (admin only)
 router.get('/debug/all-payments', async (req, res) => {
   try {
-    const payments = await Payment.find({}).limit(20).sort({ createdAt: -1 });
+    const payments = await Payment.find({}).limit(20).sort({ createdAt: -1 }).lean();
     res.json({
       success: true,
       count: payments.length,
