@@ -4,12 +4,14 @@ const transferSchema = new mongoose.Schema({
   from: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    index: true
   },
   to: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    index: true
   },
   amount: {
     type: Number,

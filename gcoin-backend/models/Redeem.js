@@ -4,7 +4,8 @@ const redeemSchema = new mongoose.Schema({
   wallet: {
     type: String,
     required: true,
-    lowercase: true
+    lowercase: true,
+    index: true
   },
   amount: {
     type: Number,
