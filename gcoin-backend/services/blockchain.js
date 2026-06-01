@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.decimals = null; // Cache for token decimals
   }
 
   async initialize() {
@@ -51,7 +52,10 @@ class BlockchainService {
 
 async getDecimals() {
   await this.initialize();
-  return await this.contract.decimals();
+  if (this.decimals === null) {
+    this.decimals = await this.contract.decimals();
+  }
+  return this.decimals;
 }
 
   async getBalance(address) {
