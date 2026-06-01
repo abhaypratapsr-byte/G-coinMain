@@ -54,11 +54,11 @@ router.get('/transactions/:wallet', async (req, res) => {
 
     // Get all transaction types
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).lean(),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
@@ -93,8 +93,8 @@ router.get('/transactions/:wallet', async (req, res) => {
       }))
     ];
 
-    // Sort by date
-    allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Sort by date - directly compare Mongoose Date objects
+    allTransactions.sort((a, b) => b.createdAt - a.createdAt);
 
     console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
 
