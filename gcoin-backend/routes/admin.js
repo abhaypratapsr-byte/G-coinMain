@@ -231,7 +231,8 @@ router.post('/users/:wallet/burn', async (req, res) => {
 router.get('/redeems/pending', async (req, res) => {
   try {
     const redeems = await Redeem.find({ status: 'pending' })
-      .sort({ createdAt: 1 });
+      .sort({ createdAt: 1 })
+      .lean();
 
     res.json({
       success: true,
@@ -256,7 +257,8 @@ router.get('/redeems', async (req, res) => {
     
     const redeems = await Redeem.find(query)
       .sort({ createdAt: -1 })
-      .limit(parseInt(limit));
+      .limit(parseInt(limit))
+      .lean();
 
     res.json({
       success: true,
@@ -369,7 +371,8 @@ router.get('/payouts', async (req, res) => {
     const payouts = await Payout.find(query)
       .populate('redeemId')
       .sort({ createdAt: -1 })
-      .limit(parseInt(limit));
+      .limit(parseInt(limit))
+      .lean();
 
     res.json({
       success: true,
@@ -393,7 +396,8 @@ router.get('/users', async (req, res) => {
     
     const users = await User.find()
       .sort({ createdAt: -1 })
-      .limit(parseInt(limit));
+      .limit(parseInt(limit))
+      .lean();
 
     res.json({
       success: true,
@@ -415,7 +419,8 @@ router.get('/audit-logs', async (req, res) => {
     const AuditLog = require('../models/AuditLog');
     const logs = await AuditLog.find()
       .sort({ createdAt: -1 })
-      .limit(20);
+      .limit(20)
+      .lean();
     res.json({ success: true, logs });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -429,7 +434,8 @@ router.get('/transfers', async (req, res) => {
     
     const transfers = await Transfer.find()
       .sort({ createdAt: -1 })
-      .limit(parseInt(limit));
+      .limit(parseInt(limit))
+      .lean();
 
     res.json({
       success: true,
