@@ -12,25 +12,24 @@ router.get('/profile/:wallet', async (req, res) => {
     const { wallet } = req.params;
     const walletLower = wallet.toLowerCase();
 
-    // Get user from DB
-    let user = await User.findOne({ wallet: walletLower });
+    // BOLT OPTIMIZATION: Parallelize DB query and blockchain call, and use .lean()
+    // This reduces the response time by avoiding sequential waits.
+    const [user, balance] = await Promise.all([
+      User.findOne({ wallet: walletLower }).lean(),
+      blockchainService.getBalance(walletLower)
+    ]);
     
-    if (!user) {
-      user = {
-        wallet: walletLower,
-        totalMinted: 0,
-        totalRedeemed: 0,
-        totalTransferred: 0
-      };
-    }
-
-    // Get current blockchain balance
-    const balance = await blockchainService.getBalance(walletLower);
+    const profileData = user || {
+      wallet: walletLower,
+      totalMinted: 0,
+      totalRedeemed: 0,
+      totalTransferred: 0
+    };
 
     res.json({
       success: true,
       profile: {
-        ...user.toObject ? user.toObject() : user,
+        ...profileData,
         currentBalance: parseFloat(balance)
       }
     });
