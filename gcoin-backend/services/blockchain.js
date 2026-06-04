@@ -11,48 +11,57 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.decimals = null;
+    this.initPromise = null;
   }
 
   async initialize() {
-    try {
-      if (this.initialized) return;
+    if (this.initialized) return;
+    if (this.initPromise) return this.initPromise;
 
+    this.initPromise = (async () => {
+      try {
+        // Initialize provider
+        this.provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+        console.log('✅ Web3 Provider initialized');
 
-      // Initialize provider
-      this.provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-      console.log('✅ Web3 Provider initialized');
+        // Initialize wallet
+        this.wallet = new ethers.Wallet(process.env.PRIVATE_KEY, this.provider);
+        console.log(`🔑 Wallet address: ${this.wallet.address}`);
 
-      // Initialize wallet
-      this.wallet = new ethers.Wallet(process.env.PRIVATE_KEY, this.provider);
-      console.log(`🔑 Wallet address: ${this.wallet.address}`);
+        // Load ABI
+        const abiPath = path.join(__dirname, '..', 'abi.json');
+        const abi = JSON.parse(fs.readFileSync(abiPath, 'utf8'));
 
-      // Load ABI
-      const abiPath = path.join(__dirname, '..', 'abi.json');
-      const abi = JSON.parse(fs.readFileSync(abiPath, 'utf8'));
+        // Initialize contract
+        this.contract = new ethers.Contract(
+          process.env.CONTRACT_ADDRESS,
+          abi,
+          this.wallet
+        );
+        console.log(`📜 Contract address: ${process.env.CONTRACT_ADDRESS}`);
 
-      // Initialize contract
-      this.contract = new ethers.Contract(
-        process.env.CONTRACT_ADDRESS,
-        abi,
-        this.wallet
-      );
-      console.log(`📜 Contract address: ${process.env.CONTRACT_ADDRESS}`);
+        // Test connection
+        const network = await this.provider.getNetwork();
+        console.log(`⛓️ Network: ${network.name} (chainId: ${network.chainId})`);
 
-      // Test connection
-      const network = await this.provider.getNetwork();
-      console.log(`⛓️ Network: ${network.name} (chainId: ${network.chainId})`);
+        this.initialized = true;
+      } catch (error) {
+        console.error('❌ Blockchain initialization error:', error.message);
+        this.initPromise = null; // Reset promise to allow retry
+        throw error;
+      }
+    })();
 
-      this.initialized = true;
-    } catch (error) {
-      console.error('❌ Blockchain initialization error:', error.message);
-      throw error;
-    }
+    return this.initPromise;
   }
 
-async getDecimals() {
-  await this.initialize();
-  return await this.contract.decimals();
-}
+  async getDecimals() {
+    await this.initialize();
+    if (this.decimals !== null) return this.decimals;
+    this.decimals = Number(await this.contract.decimals());
+    return this.decimals;
+  }
 
   async getBalance(address) {
   await this.initialize();
