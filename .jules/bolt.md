@@ -1,0 +1,3 @@
+## 2026-06-09 - [User Route Optimization]
+**Learning:** Sequential async operations and Mongoose document hydration create measurable latency in high-traffic read routes. Parallelizing independent IO operations with `Promise.all` and using `.lean()` to skip Mongoose hydration significantly improves API response times. Additionally, micro-optimizations like avoiding redundant `Date` object instantiations in sort callbacks can provide further gains in CPU-bound sorting of large arrays.
+**Action:** Always check for independent async calls that can be parallelized. Use `.lean()` for all read-only Mongoose queries. Prefer direct date comparison `b.createdAt - a.createdAt` over `new Date(b.createdAt) - new Date(a.createdAt)` for performance-sensitive sorting.
