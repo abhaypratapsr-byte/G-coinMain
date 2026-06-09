@@ -1,0 +1,3 @@
+## 2026-06-09 - Optimized BlockchainService Initialization and Data Fetching
+**Learning:** The `BlockchainService` was vulnerable to race conditions where multiple concurrent requests could trigger redundant `initialize()` calls and RPC requests for static data like `decimals`. Caching these results and using a singleton promise pattern for initialization significantly reduces network overhead and prevents potential state inconsistencies.
+**Action:** Always implement a singleton promise pattern for async service initialization and cache static contract metadata (like decimals) to optimize blockchain interactions.
