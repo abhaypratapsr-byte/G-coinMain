@@ -50,15 +50,21 @@ router.get('/transactions/:wallet', async (req, res) => {
     const { wallet } = req.params;
     const walletLower = wallet.toLowerCase();
 
-    console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
+    // Bolt Optimization: Add pagination to prevent fetching massive datasets
+    // Default to a large limit (1000) for now to avoid breaking UI while still preventing infinite data fetch
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 1000;
+    const skip = (page - 1) * limit;
 
-    // Get all transaction types
+    console.log(`📋 Fetching transactions for wallet: ${walletLower} (Page: ${page}, Limit: ${limit})`);
+
+    // Get transaction types with database-level pagination
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }).skip(skip).limit(limit),
+      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails').skip(skip).limit(limit),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      }).sort({ createdAt: -1 }).skip(skip).limit(limit)
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
