@@ -12,12 +12,13 @@ export function useTransactions() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchTransactions = useCallback(async (wallet: string) => {
+  const fetchTransactions = useCallback(async (wallet: string, page = 1, limit = 1000) => {
     setLoading(true);
     setError(null);
     try {
       const res = await axios.get<any>(
-        `${API_URL}/user/transactions/${wallet}`
+        `${API_URL}/user/transactions/${wallet}`,
+        { params: { page, limit } }
       );
       if (res.data.success && res.data.transactions) {
         setTransactions(res.data.transactions);
