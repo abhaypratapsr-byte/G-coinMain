@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.cachedDecimals = null; // ⚡ Bolt: Cache decimals to avoid redundant RPC calls
   }
 
   async initialize() {
@@ -50,8 +51,12 @@ class BlockchainService {
   }
 
 async getDecimals() {
+  if (this.cachedDecimals !== null) return this.cachedDecimals;
+
   await this.initialize();
-  return await this.contract.decimals();
+  const decimals = await this.contract.decimals();
+  this.cachedDecimals = Number(decimals);
+  return this.cachedDecimals;
 }
 
   async getBalance(address) {
