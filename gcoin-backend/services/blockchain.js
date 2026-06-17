@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.cachedDecimals = null; // Cache for contract decimals
   }
 
   async initialize() {
@@ -51,7 +52,10 @@ class BlockchainService {
 
 async getDecimals() {
   await this.initialize();
-  return await this.contract.decimals();
+  if (this.cachedDecimals !== null) return this.cachedDecimals;
+
+  this.cachedDecimals = await this.contract.decimals();
+  return this.cachedDecimals;
 }
 
   async getBalance(address) {
@@ -212,14 +216,15 @@ async getDecimals() {
 
   async getContractStatus() {
     await this.initialize();
-    const [paused, maxSupply, totalSupply, minRedeem, kycRequired] = await Promise.all([
+    const [paused, maxSupply, totalSupply, minRedeem, kycRequired, decimals] = await Promise.all([
       this.contract.paused(),
       this.contract.maxSupply(),
       this.contract.totalSupply(),
       this.contract.minRedeemAmount(),
-      this.contract.kycRequired()
+      this.contract.kycRequired(),
+      this.getDecimals()
     ]);
-    const decimals = await this.getDecimals();
+
     return {
       paused,
       maxSupply: ethers.formatUnits(maxSupply, decimals),
