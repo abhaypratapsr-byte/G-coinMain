@@ -44,24 +44,47 @@ router.get('/profile/:wallet', async (req, res) => {
   }
 });
 
-// Get all transactions for a wallet
+// Get transactions for a wallet with performance optimizations and optional pagination
 router.get('/transactions/:wallet', async (req, res) => {
   try {
     const { wallet } = req.params;
     const walletLower = wallet.toLowerCase();
 
-    console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
+    // Pagination parameters (optional, defaults to returning all for backward compatibility)
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 0;
+    const isPaginated = limit > 0;
+    const skip = (page - 1) * limit;
 
-    // Get all transaction types
+    // If paginated, we fetch enough to cover the current page depth from each collection.
+    // If not paginated, we fetch all (0 means no limit in Mongoose).
+    const fetchLimit = isPaginated ? page * limit : 0;
+
+    console.log(`📋 Fetching transactions for wallet: ${walletLower} (Paginated: ${isPaginated}, Limit: ${limit})`);
+
+    // Performance Optimization:
+    // 1. Use .lean() to return plain JS objects instead of heavy Mongoose documents (up to 10x faster)
+    // 2. Use .select() to retrieve only the required fields, reducing DB/network payload
+    // 3. Use .limit() to cap the result set if pagination is used
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .limit(fetchLimit)
+        .select('gcoinAmount amount status txHash createdAt')
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .limit(fetchLimit)
+        .select('amount status burnTxHash createdAt')
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .sort({ createdAt: -1 })
+        .limit(fetchLimit)
+        .select('from to amount status txHash createdAt')
+        .lean()
     ]);
-
-    console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
 
     // Combine and format all transactions
     const allTransactions = [
@@ -93,15 +116,25 @@ router.get('/transactions/:wallet', async (req, res) => {
       }))
     ];
 
-    // Sort by date
+    // Sort combined results by date descending
     allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-    console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
+    // Apply pagination skip and limit on the merged and sorted list if enabled
+    const finalTransactions = isPaginated
+      ? allTransactions.slice(skip, skip + limit)
+      : allTransactions;
+
+    console.log(`✅ Returning ${finalTransactions.length} transactions for ${walletLower}`);
 
     res.json({
       success: true,
-      transactions: allTransactions,
-      count: allTransactions.length
+      transactions: finalTransactions,
+      count: finalTransactions.length, // Backward compatible field
+      ...(isPaginated && {
+        page,
+        limit,
+        totalFetched: allTransactions.length
+      })
     });
   } catch (error) {
     console.error('Get transactions error:', error);
