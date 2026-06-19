@@ -43,4 +43,7 @@ const redeemSchema = new mongoose.Schema({
   }
 });
 
+// Optimize transaction queries for wallets
+redeemSchema.index({ wallet: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Redeem', redeemSchema);
