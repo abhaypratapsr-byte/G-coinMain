@@ -31,4 +31,9 @@ const transferSchema = new mongoose.Schema({
   }
 });
 
+// BOLT ⚡ OPTIMIZATION: Indexes for transaction history queries.
+// Speeds up GET /api/user/transactions/:wallet for both incoming and outgoing transfers.
+transferSchema.index({ from: 1, createdAt: -1 });
+transferSchema.index({ to: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Transfer', transferSchema);
