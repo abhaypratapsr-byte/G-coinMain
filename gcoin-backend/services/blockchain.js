@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.cachedDecimals = null;
   }
 
   async initialize() {
@@ -49,23 +50,29 @@ class BlockchainService {
     }
   }
 
-async getDecimals() {
-  await this.initialize();
-  return await this.contract.decimals();
-}
+  async getDecimals() {
+    await this.initialize();
+    // Optimization: Cache decimals to avoid redundant RPC calls
+    if (this.cachedDecimals !== null) return this.cachedDecimals;
+    this.cachedDecimals = await this.contract.decimals();
+    return this.cachedDecimals;
+  }
 
   async getBalance(address) {
-  await this.initialize();
-  try {
-    const balance = await this.contract.balanceOf(address);
-    const decimals = await this.getDecimals();
+    await this.initialize();
+    try {
+      // Optimization: Parallelize balanceOf and decimals calls
+      const [balance, decimals] = await Promise.all([
+        this.contract.balanceOf(address),
+        this.getDecimals()
+      ]);
 
-    return ethers.formatUnits(balance, decimals);
-  } catch (error) {
-    console.error('Error getting balance:', error);
-    throw error;
+      return ethers.formatUnits(balance, decimals);
+    } catch (error) {
+      console.error('Error getting balance:', error);
+      throw error;
+    }
   }
-}
 
   async mintTokens(toAddress, amount, orderId) {
     await this.initialize();
@@ -212,14 +219,16 @@ async getDecimals() {
 
   async getContractStatus() {
     await this.initialize();
-    const [paused, maxSupply, totalSupply, minRedeem, kycRequired] = await Promise.all([
+    // Optimization: Include decimals in the parallelized call
+    const [paused, maxSupply, totalSupply, minRedeem, kycRequired, decimals] = await Promise.all([
       this.contract.paused(),
       this.contract.maxSupply(),
       this.contract.totalSupply(),
       this.contract.minRedeemAmount(),
-      this.contract.kycRequired()
+      this.contract.kycRequired(),
+      this.getDecimals()
     ]);
-    const decimals = await this.getDecimals();
+
     return {
       paused,
       maxSupply: ethers.formatUnits(maxSupply, decimals),
