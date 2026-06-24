@@ -52,13 +52,22 @@ router.get('/transactions/:wallet', async (req, res) => {
 
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
-    // Get all transaction types
+    // Get all transaction types with projection and lean() for performance
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('gcoinAmount amount status txHash createdAt')
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('amount status burnTxHash createdAt')
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .sort({ createdAt: -1 })
+        .select('from to amount status txHash createdAt')
+        .lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
