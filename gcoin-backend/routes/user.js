@@ -13,7 +13,8 @@ router.get('/profile/:wallet', async (req, res) => {
     const walletLower = wallet.toLowerCase();
 
     // Get user from DB
-    let user = await User.findOne({ wallet: walletLower });
+    // BOLT: Optimized with .lean() to skip Mongoose document hydration
+    let user = await User.findOne({ wallet: walletLower }).lean();
     
     if (!user) {
       user = {
@@ -30,7 +31,7 @@ router.get('/profile/:wallet', async (req, res) => {
     res.json({
       success: true,
       profile: {
-        ...user.toObject ? user.toObject() : user,
+        ...user,
         currentBalance: parseFloat(balance)
       }
     });
@@ -53,12 +54,22 @@ router.get('/transactions/:wallet', async (req, res) => {
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
     // Get all transaction types
+    // BOLT: Optimized with .lean() and specific field selection to reduce memory and CPU overhead
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .select('gcoinAmount amount status txHash createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .select('amount status burnTxHash createdAt')
+        .sort({ createdAt: -1 })
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .select('from to amount status txHash createdAt')
+        .sort({ createdAt: -1 })
+        .lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);

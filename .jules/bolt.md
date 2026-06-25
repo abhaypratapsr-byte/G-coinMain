@@ -1,0 +1,3 @@
+## 2024-05-24 - Optimized transaction fetching and added database indexes
+**Learning:** Combining multiple Mongoose queries and sorting them in-memory is a potential bottleneck as the number of transactions grows. Using `.lean()` and `.select()` significantly reduces the overhead of document hydration and payload size. Proper compound indexes on `{ wallet: 1, createdAt: -1 }` ensure that these queries remain efficient.
+**Action:** Always prefer `.lean()` for read-only operations and use specific `.select()` to minimize data transfer. Ensure compound indexes match the query pattern (Equality, Sort, Range).
