@@ -13,7 +13,8 @@ router.get('/profile/:wallet', async (req, res) => {
     const walletLower = wallet.toLowerCase();
 
     // Get user from DB
-    let user = await User.findOne({ wallet: walletLower });
+    // Optimization: Added .lean() to skip Mongoose document hydration
+    let user = await User.findOne({ wallet: walletLower }).lean();
     
     if (!user) {
       user = {
@@ -53,12 +54,22 @@ router.get('/transactions/:wallet', async (req, res) => {
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
     // Get all transaction types
+    // Optimization: Added .lean() and .select() to reduce memory usage and query time
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('gcoinAmount amount status txHash createdAt')
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('amount status burnTxHash createdAt')
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .sort({ createdAt: -1 })
+        .select('amount status txHash from to createdAt')
+        .lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
