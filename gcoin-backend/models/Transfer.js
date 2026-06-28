@@ -31,4 +31,8 @@ const transferSchema = new mongoose.Schema({
   }
 });
 
+// Optimization: Indexes for faster bilateral transaction lookups
+transferSchema.index({ from: 1, createdAt: -1 });
+transferSchema.index({ to: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Transfer', transferSchema);
