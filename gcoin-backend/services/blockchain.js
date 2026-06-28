@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.cachedDecimals = null;
   }
 
   async initialize() {
@@ -51,14 +52,22 @@ class BlockchainService {
 
 async getDecimals() {
   await this.initialize();
-  return await this.contract.decimals();
+  if (this.cachedDecimals !== null) return this.cachedDecimals;
+
+  // Cache decimals to avoid redundant RPC calls
+  const decimals = await this.contract.decimals();
+  this.cachedDecimals = Number(decimals);
+  return this.cachedDecimals;
 }
 
   async getBalance(address) {
   await this.initialize();
   try {
-    const balance = await this.contract.balanceOf(address);
-    const decimals = await this.getDecimals();
+    // Parallelize RPC calls to minimize latency
+    const [balance, decimals] = await Promise.all([
+      this.contract.balanceOf(address),
+      this.getDecimals()
+    ]);
 
     return ethers.formatUnits(balance, decimals);
   } catch (error) {
@@ -212,14 +221,16 @@ async getDecimals() {
 
   async getContractStatus() {
     await this.initialize();
-    const [paused, maxSupply, totalSupply, minRedeem, kycRequired] = await Promise.all([
+    // Parallelize all status checks including decimals
+    const [paused, maxSupply, totalSupply, minRedeem, kycRequired, decimals] = await Promise.all([
       this.contract.paused(),
       this.contract.maxSupply(),
       this.contract.totalSupply(),
       this.contract.minRedeemAmount(),
-      this.contract.kycRequired()
+      this.contract.kycRequired(),
+      this.getDecimals()
     ]);
-    const decimals = await this.getDecimals();
+
     return {
       paused,
       maxSupply: ethers.formatUnits(maxSupply, decimals),
