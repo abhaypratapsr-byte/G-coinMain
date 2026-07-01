@@ -11,6 +11,7 @@ class BlockchainService {
     this.wallet = null;
     this.contract = null;
     this.initialized = false;
+    this.cachedDecimals = null;
   }
 
   async initialize() {
@@ -49,23 +50,34 @@ class BlockchainService {
     }
   }
 
-async getDecimals() {
-  await this.initialize();
-  return await this.contract.decimals();
-}
+  async getDecimals() {
+    await this.initialize();
+    if (this.cachedDecimals !== null) return this.cachedDecimals;
+
+    try {
+      this.cachedDecimals = await this.contract.decimals();
+      return this.cachedDecimals;
+    } catch (error) {
+      console.error('Error fetching decimals:', error);
+      return 18; // Default fallback for ERC20
+    }
+  }
 
   async getBalance(address) {
-  await this.initialize();
-  try {
-    const balance = await this.contract.balanceOf(address);
-    const decimals = await this.getDecimals();
+    await this.initialize();
+    try {
+      // Parallelize balance and decimals fetch
+      const [balance, decimals] = await Promise.all([
+        this.contract.balanceOf(address),
+        this.getDecimals()
+      ]);
 
-    return ethers.formatUnits(balance, decimals);
-  } catch (error) {
-    console.error('Error getting balance:', error);
-    throw error;
+      return ethers.formatUnits(balance, decimals);
+    } catch (error) {
+      console.error('Error getting balance:', error);
+      throw error;
+    }
   }
-}
 
   async mintTokens(toAddress, amount, orderId) {
     await this.initialize();
