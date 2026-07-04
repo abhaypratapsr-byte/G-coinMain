@@ -31,4 +31,8 @@ const transferSchema = new mongoose.Schema({
   }
 });
 
+// Optimize transaction history lookups (Equality, Sort)
+transferSchema.index({ from: 1, createdAt: -1 });
+transferSchema.index({ to: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Transfer', transferSchema);
