@@ -31,4 +31,8 @@ const transferSchema = new mongoose.Schema({
   }
 });
 
+// Compound indexes for efficient transaction history retrieval (sent and received)
+transferSchema.index({ from: 1, createdAt: -1 });
+transferSchema.index({ to: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Transfer', transferSchema);
