@@ -52,13 +52,22 @@ router.get('/transactions/:wallet', async (req, res) => {
 
     console.log(`📋 Fetching transactions for wallet: ${walletLower}`);
 
-    // Get all transaction types
+    // Get all transaction types - optimized with .lean() and .select()
     const [payments, redeems, transfers] = await Promise.all([
-      Payment.find({ wallet: walletLower }).sort({ createdAt: -1 }),
-      Redeem.find({ wallet: walletLower }).sort({ createdAt: -1 }).select('-bankDetails'),
+      Payment.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('gcoinAmount amount status txHash createdAt _id')
+        .lean(),
+      Redeem.find({ wallet: walletLower })
+        .sort({ createdAt: -1 })
+        .select('amount status burnTxHash createdAt _id')
+        .lean(),
       Transfer.find({
         $or: [{ from: walletLower }, { to: walletLower }]
-      }).sort({ createdAt: -1 })
+      })
+        .sort({ createdAt: -1 })
+        .select('amount status txHash from to createdAt _id')
+        .lean()
     ]);
 
     console.log(`  Payments: ${payments.length}, Redeems: ${redeems.length}, Transfers: ${transfers.length}`);
@@ -93,8 +102,12 @@ router.get('/transactions/:wallet', async (req, res) => {
       }))
     ];
 
-    // Sort by date
-    allTransactions.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    // Sort by date - optimized by comparing timestamps directly
+    allTransactions.sort((a, b) => {
+      const timeA = a.createdAt instanceof Date ? a.createdAt.getTime() : new Date(a.createdAt).getTime();
+      const timeB = b.createdAt instanceof Date ? b.createdAt.getTime() : new Date(b.createdAt).getTime();
+      return timeB - timeA;
+    });
 
     console.log(`✅ Returning ${allTransactions.length} total transactions for ${walletLower}`);
 
