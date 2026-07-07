@@ -43,4 +43,7 @@ const redeemSchema = new mongoose.Schema({
   }
 });
 
+// BOLT OPTIMIZATION: Index for faster transaction history retrieval
+redeemSchema.index({ wallet: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Redeem', redeemSchema);
